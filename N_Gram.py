@@ -26,7 +26,57 @@ def build_bigram_model(words , n=2):
 
         counts[context][target] += 1
 
-    print(counts)
+    # print(counts)
+# print(build_bigram_model(words, n=4))
 
-print(build_bigram_model(words, n=2))
+    probs = {}
+    for context in counts:
+        total_count = sum(counts[context].values())
+        probs[context] = {}
+        for target in counts[context]:
+            probs[context][target] = counts[context][target] / total_count
+    return probs
+
+bigram_probs = build_bigram_model(words, n=2)
+trigram_probs = build_bigram_model(words, n=3)
+quadrigram_probs = build_bigram_model(words, n=4)
+ngram_probs = build_bigram_model(words, n=5)
+
+print("Bigram - After -loved:")
+for w, p in sorted(bigram_probs[('loved',)].items(), key=lambda x: -x[1])[:5]:
+    print(f"{w}: {p:.2%}")
+
+print("\nTrigram - After -loved the:")
+for w, p in sorted(trigram_probs[('loved', 'the')].items(), key=lambda x: -x[1])[:5]:
+    print(f"{w}: {p:.2%}")
+
+print("\nQuadrigram - After -loved the king:")
+for w, p in sorted(quadrigram_probs[('loved', 'the', 'king')].items(), key=lambda x: -x[1])[:5]:
+    print(f"{w}: {p:.2%}") 
+
+import random
+def generate_ngram(model, n , start_words, num_words=10):
+    output = list(start_words)  # Get the last (n-1) words as context
+    for _ in range(num_words):
+        context = tuple(output[-(n-1):])  # Get the last (n-1) words as context
+        if context not in model:
+            break  # Stop if the context is not in the model
+        options = list(model[context].keys())
+        probs = list(model[context].values())
+
+        next_word = random.choices(options, weights=probs ,k=1)[0]
+        output.append(next_word)
+    return " ".join(output)
+
+print("\nBigram - output:")
+for i in range(3):
+    print(f"{generate_ngram(bigram_probs, 2, ('the',), )}")
+
+print("\nTrigram - output:")
+for i in range(3):
+    print(f"{generate_ngram(trigram_probs, 3, ('the', 'king'), )}")
+
+print("\nQuadrigram - output:")
+for i in range(3):  
+    print(f"{generate_ngram(quadrigram_probs, 4, ('the', 'king', 'loved'), )}") 
 
