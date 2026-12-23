@@ -1,0 +1,121 @@
+{
+  "checkpoint": "pashto_gpt (2).pt",
+  "data_files": [
+    "Serial 1-1000.xlsx"
+  ],
+  "val_sentences": 99,
+  "val_characters": 5066,
+  "evaluated_next_char_positions": 4992,
+  "vocab_size": 50,
+  "val_loss": 1.8084,
+  "val_perplexity": 6.101,
+  "top1_accuracy": 0.4663,
+  "top5_accuracy": 0.8067,
+  "accuracy_excluding_space_and_newline": 0.3909,
+  "macro_precision": 0.2532,
+  "macro_recall": 0.2009,
+  "macro_f1": 0.21,
+  "weighted_f1": 0.4365,
+  "most_common_confusions": [
+    {
+      "true": "o",
+      "predicted": "a",
+      "count": 142
+    },
+    {
+      "true": "i",
+      "predicted": "a",
+      "count": 68
+    },
+    {
+      "true": "a",
+      "predicted": "h",
+      "count": 65
+    },
+    {
+      "true": "␣",
+      "predicted": "a",
+      "count": 62
+    },
+    {
+      "true": "a",
+      "predicted": "␣",
+      "count": 60
+    },
+    {
+      "true": "e",
+      "predicted": "a",
+      "count": 57
+    },
+    {
+      "true": "r",
+      "predicted": "␣",
+      "count": 44
+    },
+    {
+      "true": "n",
+      "predicted": "␣",
+      "count": 29
+    },
+    {
+      "true": "k",
+      "predicted": "w",
+      "count": 29
+    },
+    {
+      "true": "k",
+      "predicted": "d",
+      "count": 29
+    },
+    {
+      "true": "y",
+      "predicted": "␣",
+      "count": 28
+    },
+    {
+      "true": "a",
+      "predicted": "o",
+      "count": 27
+    },
+    {
+      "true": "o",
+      "predicted": "␣",
+      "count": 27
+    },
+    {
+      "true": "i",
+      "predicted": "␣",
+      "count": 25
+    },
+    {
+      "true": "s",
+      "predicted": "␣",
+      "count": 24
+    },
+    {
+      "true": "a",
+      "predicted": "i",
+      "count": 23
+    },
+    {
+      "true": "l",
+      "predicted": "␣",
+      "count": 23
+    },
+    {
+      "true": "s",
+      "predicted": "d",
+      "count": 22
+    },
+    {
+      "true": "r",
+      "predicted": "a",
+      "count": 22
+    },
+    {
+      "true": "s",
+      "predicted": "k",
+      "count": 21
+    }
+  ]
+}
