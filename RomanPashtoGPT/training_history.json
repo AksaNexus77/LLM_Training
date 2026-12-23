@@ -1,0 +1,91 @@
+{
+  "sentences": 2974,
+  "train_sentences": 2676,
+  "val_sentences": 298,
+  "train_characters": 125567,
+  "vocab_size": 63,
+  "parameters": 825919,
+  "best_step": 3000,
+  "best_val_loss": 1.5175,
+  "best_val_perplexity": 4.561,
+  "history": [
+    {
+      "step": 0,
+      "val_loss": 4.4263,
+      "val_perplexity": 83.618,
+      "elapsed_sec": 0.3
+    },
+    {
+      "step": 250,
+      "val_loss": 2.2013,
+      "val_perplexity": 9.036,
+      "elapsed_sec": 133.7
+    },
+    {
+      "step": 500,
+      "val_loss": 2.0613,
+      "val_perplexity": 7.856,
+      "elapsed_sec": 337.3
+    },
+    {
+      "step": 750,
+      "val_loss": 1.8806,
+      "val_perplexity": 6.557,
+      "elapsed_sec": 513.6
+    },
+    {
+      "step": 1000,
+      "val_loss": 1.7664,
+      "val_perplexity": 5.849,
+      "elapsed_sec": 674.1
+    },
+    {
+      "step": 1250,
+      "val_loss": 1.6975,
+      "val_perplexity": 5.46,
+      "elapsed_sec": 830.5
+    },
+    {
+      "step": 1500,
+      "val_loss": 1.6482,
+      "val_perplexity": 5.197,
+      "elapsed_sec": 955.7
+    },
+    {
+      "step": 1750,
+      "val_loss": 1.6067,
+      "val_perplexity": 4.987,
+      "elapsed_sec": 1089.2
+    },
+    {
+      "step": 2000,
+      "val_loss": 1.5724,
+      "val_perplexity": 4.818,
+      "elapsed_sec": 1196.3
+    },
+    {
+      "step": 2250,
+      "val_loss": 1.5495,
+      "val_perplexity": 4.709,
+      "elapsed_sec": 1298.1
+    },
+    {
+      "step": 2500,
+      "val_loss": 1.5352,
+      "val_perplexity": 4.642,
+      "elapsed_sec": 1403.0
+    },
+    {
+      "step": 2750,
+      "val_loss": 1.523,
+      "val_perplexity": 4.586,
+      "elapsed_sec": 1527.1
+    },
+    {
+      "step": 3000,
+      "val_loss": 1.5175,
+      "val_perplexity": 4.561,
+      "elapsed_sec": 1739.6
+    }
+  ]
+}
