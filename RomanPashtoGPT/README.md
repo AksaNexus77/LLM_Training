@@ -1,33 +1,59 @@
 # Roman Pashto text generator
 
-Streamlit app for the small character-level GPT trained in `RomanPashtoGPT (1).ipynb`.
+Streamlit app and scripts for the small character-level GPT trained from
+scratch in `notebooks/RomanPashtoGPT.ipynb`.
 
-## Run
+## Layout
 
-```powershell
-.\.venv\Scripts\streamlit.exe run app.py
+```
+RomanPashtoGPT/
+├── app.py                  Streamlit UI
+├── train.py                Training entrypoint
+├── evaluate.py             Evaluation entrypoint
+├── pashto_gpt/             Core package
+│   ├── config.py           Paths and hyperparameters
+│   ├── data.py             Excel loading, cleaning, split, tokenizer
+│   ├── model.py            GPT model and checkpoint save/load
+│   ├── generation.py       Text generation
+│   └── training.py         Training loop
+├── checkpoints/            Saved model weights
+├── notebooks/              Training notebook
+├── outputs/                Training history and evaluation reports
+├── requirements.txt
+└── .gitignore
 ```
 
-Then open <http://localhost:8501>.
+## Setup
 
-## Recreate the environment
+Run commands from this folder (`RomanPashtoGPT`):
 
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-The app loads `pashto_gpt.pt`, or falls back to the included `pashto_gpt (2).pt` checkpoint.
+## Run the app
 
-## Train locally on all Excel files
+```powershell
+.\.venv\Scripts\streamlit.exe run app.py
+```
 
-Place the `Serial *.xlsx` files in subfolders and run:
+Then open <http://localhost:8501>. The app loads
+`checkpoints/pashto_gpt.pt`, falling back to `checkpoints/pashto_gpt_old.pt`.
+
+## Train locally
+
+Place the `Serial *.xlsx` files anywhere under this folder (for example in
+`data/`), then run:
 
 ```powershell
 .\.venv\Scripts\python.exe train.py
 ```
 
-`train.py` reads the `Transliteration` column from every `.xlsx` file under the project folder, trains on a 90/10 split, and saves the best model to `pashto_gpt.pt` plus `training_history.json`.
+`train.py` reads the `Transliteration` column from every `.xlsx` file, trains
+on a 90/10 split, and saves the best checkpoint to `checkpoints/pashto_gpt.pt`
+and metrics to `outputs/training_history.json`. Data files are not stored in
+this repository.
 
 ## Evaluate accuracy and confusion matrix
 
@@ -35,4 +61,12 @@ Place the `Serial *.xlsx` files in subfolders and run:
 .\.venv\Scripts\python.exe evaluate.py
 ```
 
-This writes validation loss/perplexity, top-1/top-5 next-character accuracy, per-character precision/recall/F1, and a confusion matrix heatmap/CSV/report to `eval_new/`.
+Outputs go to `outputs/eval_new/`: validation loss/perplexity, top-1/top-5
+next-character accuracy, per-character precision/recall/F1, confusion matrix
+heatmap/CSV and an evaluation report.
+
+Evaluate the older checkpoint on the first data file:
+
+```powershell
+.\.venv\Scripts\python.exe evaluate.py --ckpt checkpoints/pashto_gpt_old.pt --data first_file --outdir eval_old
+```

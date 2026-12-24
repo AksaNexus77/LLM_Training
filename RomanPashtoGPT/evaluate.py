@@ -5,8 +5,8 @@ For a character-level language model the model predicts the next character, so
 true next characters against predicted (argmax) characters on the validation set.
 
 Usage:
-    python evaluate.py                          # evaluate pashto_gpt.pt on all 3 files' val split
-    python evaluate.py --ckpt "pashto_gpt (2).pt" --data first_file --outdir eval_old
+    python evaluate.py
+    python evaluate.py --ckpt checkpoints/pashto_gpt_old.pt --data first_file --outdir eval_old
 """
 
 import argparse
@@ -21,92 +21,27 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 import numpy as np
-import pandas as pd
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 
-SEED = 42
-BLOCK_SIZE, N_LAYER, N_HEAD, N_EMBD = 128, 4, 4, 128
-BATCH_SIZE = 32
-COL = "Transliteration"
-BASE_DIR = Path(__file__).resolve().parent
-
-
-class Block(nn.Module):
-    """Exact same module layout as app.py so state_dict keys match."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.ln1 = nn.LayerNorm(N_EMBD)
-        self.ln2 = nn.LayerNorm(N_EMBD)
-        self.attn = nn.MultiheadAttention(N_EMBD, N_HEAD, batch_first=True)
-        self.mlp = nn.Sequential(
-            nn.Linear(N_EMBD, 4 * N_EMBD),
-            nn.GELU(),
-            nn.Linear(4 * N_EMBD, N_EMBD),
-            nn.Dropout(0.2),
-        )
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        seq_len = x.size(1)
-        mask = torch.triu(
-            torch.ones(seq_len, seq_len, dtype=torch.bool, device=x.device), 1
-        )
-        h = self.ln1(x)
-        x = x + self.attn(h, h, h, attn_mask=mask, need_weights=False)[0]
-        return x + self.mlp(self.ln2(x))
-
-
-class GPT(nn.Module):
-    def __init__(self, vocab_size: int) -> None:
-        super().__init__()
-        self.tok = nn.Embedding(vocab_size, N_EMBD)
-        self.pos = nn.Embedding(BLOCK_SIZE, N_EMBD)
-        self.blocks = nn.Sequential(*[Block() for _ in range(N_LAYER)])
-        self.ln = nn.LayerNorm(N_EMBD)
-        self.head = nn.Linear(N_EMBD, vocab_size)
-
-    def forward(self, idx: torch.Tensor) -> torch.Tensor:
-        positions = torch.arange(idx.size(1), device=idx.device)
-        x = self.tok(idx) + self.pos(positions)
-        return self.head(self.ln(self.blocks(x)))
+from pashto_gpt import load_checkpoint
+from pashto_gpt.config import (
+    BLOCK_SIZE,
+    DEFAULT_CHECKPOINT,
+    EVAL_BATCH_SIZE as BATCH_SIZE,
+    OUTPUTS_DIR,
+    PROJECT_ROOT,
+    SEED,
+)
+from pashto_gpt.data import find_excel_files, read_sentences
 
 
 def build_val_text(data_scope: str) -> tuple[str, int, list[Path]]:
-    files = sorted(
-        p
-        for p in BASE_DIR.rglob("*.xlsx")
-        if ".venv" not in p.parts and not p.name.startswith("~$")
-    )
+    files = find_excel_files()
     if data_scope == "first_file":
         files = files[:1]
-        lines = (
-            pd.read_excel(files[0], sheet_name="Sheet1")[COL]
-            .dropna()
-            .astype(str)
-            .str.lower()
-            .str.split()
-            .str.join(" ")
-        )
-        lines = [s for s in lines.drop_duplicates() if s]
-    else:
-        frames = [
-            pd.read_excel(path, sheet_name="Sheet1")[[COL]] for path in files
-        ]
-        df = pd.concat(frames, ignore_index=True)
-        lines = (
-            df[COL]
-            .dropna()
-            .astype(str)
-            .str.lower()
-            .str.split()
-            .str.join(" ")
-        )
-        lines = [s for s in lines.drop_duplicates() if s]
-
-    random.seed(SEED)
-    random.shuffle(lines)
+    lines = read_sentences(files)
+    random.Random(SEED).shuffle(lines)
     split = int(0.9 * len(lines))
     val_lines = lines[split:]
     return "\n".join(val_lines), len(val_lines), files
@@ -122,22 +57,22 @@ def display_char(c: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--ckpt", default="pashto_gpt.pt")
+    parser.add_argument("--ckpt", default=str(DEFAULT_CHECKPOINT.relative_to(PROJECT_ROOT)))
     parser.add_argument("--data", choices=["all", "first_file"], default="all")
     parser.add_argument("--outdir", default="eval_new")
     args = parser.parse_args()
 
     torch.set_num_threads(max(1, torch.get_num_threads()))
-    outdir = BASE_DIR / args.outdir
-    outdir.mkdir(exist_ok=True)
+    ckpt_path = Path(args.ckpt)
+    if not ckpt_path.is_absolute():
+        ckpt_path = PROJECT_ROOT / ckpt_path
+    outdir = Path(args.outdir)
+    if not outdir.is_absolute():
+        outdir = OUTPUTS_DIR / outdir
+    outdir.mkdir(parents=True, exist_ok=True)
 
-    ckpt_path = BASE_DIR / args.ckpt
-    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
-    chars: list[str] = ckpt["chars"]
+    model, chars = load_checkpoint(ckpt_path)
     stoi = {c: i for i, c in enumerate(chars)}
-    model = GPT(len(chars))
-    model.load_state_dict(ckpt["model"], strict=True)
-    model.eval()
 
     val_text, n_val_sentences, files = build_val_text(args.data)
     missing = sorted(set(val_text) - set(stoi))
