@@ -1,0 +1,13 @@
+# Core notebook dependencies
+numpy>=2.0
+torch>=2.6
+matplotlib>=3.9
+ipykernel>=6.29
+nbconvert>=7.16
+
+# Earlier lesson scripts
+scipy>=1.14
+gensim>=4.3
+
+# CPU-only PyTorch (smaller download):
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
