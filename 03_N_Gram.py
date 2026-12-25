@@ -1,4 +1,16 @@
-text = """
+"""N-gram language models from scratch.
+
+Build bigram, trigram, 4-gram and 5-gram probability tables from the same
+corpus, inspect next-word distributions, and generate sample text from each.
+
+Run: python 03_N_Gram.py
+"""
+
+import random
+
+SEED = 42
+
+TEXT = """
 the king loved playing cricket in the royal garden every evening
 the queen loved playing chess in the grand palace every afternoon
 the king and the queen walked in the royal garden together
@@ -8,75 +20,75 @@ the royal garden was beautiful in the evening light
 the grand palace had a chess room where the queen played every day
 """
 
-# print(text) 
-words = text.lower().split()
-# print(words)
 
-def build_bigram_model(words , n=2):
+def build_ngram_probs(sentences, n=2):
+    """Map each (n-1)-word context to next-word probabilities.
+
+    Each sentence is processed separately so n-grams never cross sentence
+    boundaries.
+    """
     counts = {}
-    for i in range(len(words) - n + 1): 
-        context = tuple(words[i:i+n-1])  # current context (n-1 words)
-        target = words[i+n-1]  # next word (target)
-
-        if context not in counts:
-            counts[context] = {}
-
-        if target not in counts[context]:
-            counts[context][target] = 0
-
-        counts[context][target] += 1
-
-    # print(counts)
-# print(build_bigram_model(words, n=4))
+    for words in sentences:
+        for i in range(len(words) - n + 1):
+            context = tuple(words[i : i + n - 1])
+            target = words[i + n - 1]
+            counts.setdefault(context, {})
+            counts[context][target] = counts[context].get(target, 0) + 1
 
     probs = {}
-    for context in counts:
-        total_count = sum(counts[context].values())
-        probs[context] = {}
-        for target in counts[context]:
-            probs[context][target] = counts[context][target] / total_count
+    for context, targets in counts.items():
+        total_count = sum(targets.values())
+        probs[context] = {word: count / total_count for word, count in targets.items()}
     return probs
 
-bigram_probs = build_bigram_model(words, n=2)
-trigram_probs = build_bigram_model(words, n=3)
-quadrigram_probs = build_bigram_model(words, n=4)
-ngram_probs = build_bigram_model(words, n=5)
 
-print("Bigram - After -loved:")
-for w, p in sorted(bigram_probs[('loved',)].items(), key=lambda x: -x[1])[:5]:
-    print(f"{w}: {p:.2%}")
-
-print("\nTrigram - After -loved the:")
-for w, p in sorted(trigram_probs[('loved', 'the')].items(), key=lambda x: -x[1])[:5]:
-    print(f"{w}: {p:.2%}")
-
-print("\nQuadrigram - After -loved the king:")
-for w, p in sorted(quadrigram_probs[('loved', 'the', 'king')].items(), key=lambda x: -x[1])[:5]:
-    print(f"{w}: {p:.2%}") 
-
-import random
-def generate_ngram(model, n , start_words, num_words=10):
-    output = list(start_words)  # Get the last (n-1) words as context
+def generate_ngram(model, n, start_words, num_words=10, rng=None):
+    """Generate words conditioned on the last n-1 words."""
+    rng = rng or random.Random(SEED)
+    output = list(start_words)
     for _ in range(num_words):
-        context = tuple(output[-(n-1):])  # Get the last (n-1) words as context
-        if context not in model:
-            break  # Stop if the context is not in the model
-        options = list(model[context].keys())
-        probs = list(model[context].values())
-
-        next_word = random.choices(options, weights=probs ,k=1)[0]
+        context = tuple(output[-(n - 1) :])
+        options = model.get(context)
+        if not options:
+            break  # Stop if the context is not in the model.
+        next_word = rng.choices(list(options), weights=list(options.values()))[0]
         output.append(next_word)
     return " ".join(output)
 
-print("\nBigram - output:")
-for i in range(3):
-    print(f"{generate_ngram(bigram_probs, 2, ('the',), )}")
 
-print("\nTrigram - output:")
-for i in range(3):
-    print(f"{generate_ngram(trigram_probs, 3, ('the', 'king'), )}")
+def print_top(probs, context, title):
+    print(f"\n{title} {context}:")
+    for word, prob in sorted(probs[context].items(), key=lambda item: -item[1])[:5]:
+        print(f"{word}: {prob:.2%}")
 
-print("\nQuadrigram - output:")
-for i in range(3):  
-    print(f"{generate_ngram(quadrigram_probs, 4, ('the', 'king', 'loved'), )}") 
 
+def main():
+    sentences = [
+        line.lower().split() for line in TEXT.strip().splitlines() if line.strip()
+    ]
+
+    models = {n: build_ngram_probs(sentences, n) for n in (2, 3, 4, 5)}
+    for model in models.values():
+        for distribution in model.values():
+            assert abs(sum(distribution.values()) - 1.0) < 1e-9
+
+    print_top(models[2], ("loved",), "Bigram - after")
+    print_top(models[3], ("loved", "the"), "Trigram - after")
+    print_top(models[4], ("king", "loved", "the"), "4-gram - after")
+    print_top(models[5], ("in", "the", "royal", "garden"), "5-gram - after")
+
+    rng = random.Random(SEED)
+    samples = [
+        (2, ("the",), "Bigram"),
+        (3, ("the", "king"), "Trigram"),
+        (4, ("the", "king", "loved"), "4-gram"),
+        (5, ("in", "the", "royal", "garden"), "5-gram"),
+    ]
+    for n, start_words, label in samples:
+        print(f"\n{label} - output:")
+        for _ in range(3):
+            print(generate_ngram(models[n], n, start_words, 10, rng))
+
+
+if __name__ == "__main__":
+    main()
