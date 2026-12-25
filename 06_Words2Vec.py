@@ -1,7 +1,26 @@
-import numpy as np
+"""Word2Vec skip-gram with negative sampling from scratch in NumPy.
+
+Each word gets two embeddings: a center vector (used when the word is the
+target) and a context vector (used when the word is predicted from context).
+Training pushes nearby words together and pushes random negative words apart.
+
+Run: python 06_Words2Vec.py
+"""
+
+import math
 import random
 
-corpus = """
+import numpy as np
+
+SEED = 42
+WINDOW_SIZE = 2
+EMBEDDING_DIM = 30
+LEARNING_RATE = 0.01
+NUM_EPOCHS = 80
+NUM_NEGATIVE = 5
+CLIP_VALUE = 5.0
+
+CORPUS = """
 the king sat on the throne in the grand palace
 the queen sat on the throne beside the king
 the king wore a golden crown on his head
@@ -24,191 +43,195 @@ the prince loved playing cricket with the knight
 the princess loved playing chess with the sage
 """
 
-words = corpus.lower().split()
 
-vocab = sorted(set(words))
-vocab_size = len(vocab)
-print(f"Vocabulary size: {vocab_size}")
-print()
+def sigmoid(value):
+    value = max(-10.0, min(10.0, float(value)))
+    return 1.0 / (1.0 + math.exp(-value))
 
-# Dictionary to map words to indices and vice versa
-word_to_index = {word: index for index, word in enumerate(vocab)}
-index_to_word = {index: word for index, word in enumerate(vocab)}
 
-for i, word in enumerate(vocab):
-    print(f" {i:3d}: {word}")
-print()    
-print(word_to_index["sat"])
-print()
-print(index_to_word[38])
-print()
+def cosine_similarity(vector_a, vector_b):
+    norm_a = np.linalg.norm(vector_a)
+    norm_b = np.linalg.norm(vector_b)
+    if norm_a == 0 or norm_b == 0:
+        return 0.0
+    return float(np.dot(vector_a, vector_b) / (norm_a * norm_b))
 
-window_size = 2
 
-def create_training_pair(words, window_size):
+def create_training_pairs(sentences, word_to_index, window_size):
+    """Collect (center, neighbor) word-index pairs from each sentence."""
     training_pairs = []
-    for centre_pos in range(len(words)):
-        centre_idx = word_to_index[words[centre_pos]]
-        window_start = max(0, centre_pos - window_size)
-        window_end = min(len(words), centre_pos + window_size + 1)
-
-        for neighbor_pos in range(window_start, window_end):
-            if neighbor_pos != centre_pos:
-                neighbor_idx = word_to_index[words[neighbor_pos]]
-                training_pairs.append((centre_idx, neighbor_idx))
+    for sentence in sentences:
+        ids = [word_to_index[word] for word in sentence]
+        for center_pos, center_idx in enumerate(ids):
+            window_start = max(0, center_pos - window_size)
+            window_end = min(len(ids), center_pos + window_size + 1)
+            for neighbor_pos in range(window_start, window_end):
+                if neighbor_pos != center_pos:
+                    training_pairs.append((center_idx, ids[neighbor_pos]))
     return training_pairs
 
-training_pairs = create_training_pair(words, window_size)
-embedding_dim = 30
-np.random.seed(42)
-vectors = np.random.randn(vocab_size, embedding_dim) * 0.1
 
-def cosine_similarity(vec1, vec2):
-    if isinstance(vec1, str):
-        v1 = vectors[word_to_index[vec1]]
-    else:
-        v1 = vec1
+def train_skipgram(training_pairs, vocab_size, word_counts, seed):
+    """Train center/context embeddings with skip-gram negative sampling."""
+    rng = np.random.default_rng(seed)
+    center_vectors = rng.normal(0, 0.1, (vocab_size, EMBEDDING_DIM))
+    context_vectors = np.zeros((vocab_size, EMBEDDING_DIM))
 
-    if isinstance(vec2, str):
-        v2 = vectors[word_to_index[vec2]]
-    else:
-        v2 = vec2
+    # Sample negative words according to their corpus frequency^0.75.
+    noise_distribution = word_counts.astype(np.float64) ** 0.75
+    noise_distribution /= noise_distribution.sum()
+    shuffle_rng = random.Random(seed)
 
-    dot = np.dot(v1, v2)
-    norm1 = np.linalg.norm(v1)
-    norm2 = np.linalg.norm(v2)
+    for epoch in range(NUM_EPOCHS):
+        total_loss = 0.0
+        shuffle_rng.shuffle(training_pairs)
 
-    if norm1 == 0 or norm2 == 0:
-        return 0
-    return dot / (norm1 * norm2)
+        for center_idx, neighbor_idx in training_pairs:
+            center_vec = center_vectors[center_idx].copy()
 
-# Stable learning rate to prevent nan errors
-LEARNING_RATE = 0.01
-NUM_EPOCHS = 80
-NUM_NEGATIVE = 5
+            # Positive pair: the neighbor really appears in the window.
+            positive_vec = context_vectors[neighbor_idx].copy()
+            positive_prob = sigmoid(np.dot(center_vec, positive_vec))
+            positive_error = positive_prob - 1.0
+            total_loss += -math.log(positive_prob + 1e-10)
+            grad_center = positive_error * positive_vec
+            context_vectors[neighbor_idx] -= LEARNING_RATE * positive_error * center_vec
+            context_vectors[neighbor_idx] = np.clip(
+                context_vectors[neighbor_idx], -CLIP_VALUE, CLIP_VALUE
+            )
 
-def sigmoid(x):
-    x = np.clip(x, -10, 10)
-    return 1 / (1 + np.exp(-x))
+            # Negative pairs: random words that did not appear in the window.
+            for _ in range(NUM_NEGATIVE):
+                negative_idx = int(rng.choice(vocab_size, p=noise_distribution))
+                while negative_idx == neighbor_idx or negative_idx == center_idx:
+                    negative_idx = int(rng.choice(vocab_size, p=noise_distribution))
+                negative_vec = context_vectors[negative_idx].copy()
+                negative_prob = sigmoid(np.dot(center_vec, negative_vec))
+                total_loss += -math.log(1.0 - negative_prob + 1e-10)
+                grad_center += negative_prob * negative_vec
+                context_vectors[negative_idx] -= (
+                    LEARNING_RATE * negative_prob * center_vec
+                )
+                context_vectors[negative_idx] = np.clip(
+                    context_vectors[negative_idx], -CLIP_VALUE, CLIP_VALUE
+                )
 
-print("=" * 60)
-print("TRAINING STARTED")
-print("=" * 60)
+            center_vectors[center_idx] -= LEARNING_RATE * grad_center
+            center_vectors[center_idx] = np.clip(
+                center_vectors[center_idx], -CLIP_VALUE, CLIP_VALUE
+            )
 
-for epoch in range(NUM_EPOCHS):
-    total_loss = 0
-    random.shuffle(training_pairs)
+        if (epoch + 1) % 10 == 0:
+            average_loss = total_loss / (len(training_pairs) * (1 + NUM_NEGATIVE))
+            print(f"  Epoch {epoch + 1}/{NUM_EPOCHS} - Avg Loss: {average_loss:.4f}")
 
-    for centre_idx, neighbor_idx in training_pairs:
-        centre_vec = vectors[centre_idx]
-        neighbor_vec = vectors[neighbor_idx]
-
-        # Using Dot Product for training (standard for Word2Vec)
-        similarity = np.dot(centre_vec, neighbor_vec)
-        confidence = sigmoid(similarity)
-
-        error = confidence - 1
-        total_loss += -np.log(confidence + 1e-10)
-
-        # Positive Update
-        vectors[centre_idx] -= LEARNING_RATE * error * neighbor_vec
-        vectors[neighbor_idx] -= LEARNING_RATE * error * centre_vec
-
-        # Negative Sampling
-        for _ in range(NUM_NEGATIVE):
-            neg_idx = random.randint(0, vocab_size - 1)
-            neg_vec = vectors[neg_idx]
-
-            neg_similarity = np.dot(centre_vec, neg_vec)
-            neg_confidence = sigmoid(neg_similarity)
-
-            neg_error = neg_confidence
-            total_loss += -np.log(1 - neg_confidence + 1e-10)
-            
-            # Negative Update
-            vectors[centre_idx] -= LEARNING_RATE * neg_error * neg_vec
-            vectors[neg_idx] -= LEARNING_RATE * neg_error * centre_vec
-
-        # Prevent vectors from exploding (Gradient Clipping)
-        vectors[centre_idx] = np.clip(vectors[centre_idx], -5, 5)
-        vectors[neighbor_idx] = np.clip(vectors[neighbor_idx], -5, 5)
-        if 'neg_idx' in locals():
-            vectors[neg_idx] = np.clip(vectors[neg_idx], -5, 5)
-
-    # Print progress every 10 epochs
-    if (epoch + 1) % 10 == 0:
-        avg_loss = total_loss / len(training_pairs)
-
-        sim_kq = cosine_similarity('king', 'queen')
-        sim_kt = cosine_similarity('king', 'throne')
-        sim_kc = cosine_similarity('king', 'cricket')
-        sim_gp = cosine_similarity('garden', 'palace')
-
-        print(f"\n  Epoch {epoch+1}/{NUM_EPOCHS} - Avg Loss: {avg_loss:.4f}")
-        print(f"  king <-> queen:   {sim_kq:+.3f}  {'█' * int(max(0, sim_kq) * 20)}")
-        print(f"  king <-> throne:  {sim_kt:+.3f}  {'█' * int(max(0, sim_kt) * 20)}")
-        print(f"  king <-> cricket: {sim_kc:+.3f}  {'█' * int(max(0, sim_kc) * 20)}")
-        print(f"  garden <-> palace:{sim_gp:+.3f}  {'█' * int(max(0, sim_gp) * 20)}")
-
-print("\nTRAINING COMPLETED")
-print("=" * 60)
-print("Similarity tests After Training")
-print("=" * 60)
+    return center_vectors
 
 
-# ---------------------------------------------------------
-# FINAL CODE: Find Most Similar Words
-# ---------------------------------------------------------
-
-def find_most_similar(word, top_n=5):
-    word_vec = vectors[word_to_index[word]]
-    
-    similarities = {}
-    for other_word in vocab:
-        if other_word == word:
-            continue
-            
-        other_vec = vectors[word_to_index[other_word]]
-        dot = np.dot(word_vec, other_vec)
-        norm1 = np.linalg.norm(word_vec)
-        norm2 = np.linalg.norm(other_vec)
-        
-        # Safety check to avoid dividing by zero
-        if norm1 == 0 or norm2 == 0:
-            sim = 0
-        else:
-            sim = dot / (norm1 * norm2)
-            
-        similarities[other_word] = sim
-        
-    ranked = sorted(similarities.items(), key=lambda x: -x[1])
+def find_most_similar(word, embeddings, word_to_index, vocab, top_n=5):
+    target_vec = embeddings[word_to_index[word]]
+    similarities = {
+        other_word: cosine_similarity(target_vec, embeddings[word_to_index[other_word]])
+        for other_word in vocab
+        if other_word != word
+    }
+    ranked = sorted(similarities.items(), key=lambda item: -item[1])
     return ranked[:top_n]
 
-# Run the final test loop to show the most similar words
-for target_word in ["king", "queen", "garden", "chess"]:
-    print(f"Most Similar word to {target_word}:")
-    for word, sim in find_most_similar(target_word, 5):
-        print(f"{word:12s} {sim:+.3f}")
-    print() # Blank line for readability
 
-import gensim.downloader as api
-
-print("Loading the pre-trained model")
-pretrained = api.load("glove-wiki-gigaword-50")
-
-real_pairs = [
-    ("king", "queen"),
-    ("king", "throne"),
-    ("man", "woman"),
-    ("king", "potato"),
-    ("doctor", "nurse"),
-    ("cat", "dog")
-]
-
-for w1, w2 in real_pairs:
+def compare_with_pretrained():
+    """Compare against pretrained GloVe vectors using gensim (needs cache/internet)."""
     try:
-        sim = pretrained.similarity(w1, w2)
-        print(f"{w1:10s} <---> {w2:10s} {sim:+.3f}")
-    except KeyError:
-        # This handles cases where a word isn't in the dictionary
-        print(f"{w1:10s} <---> {w2:10s} (Word not in vocabulary)")
+        import gensim.downloader as api
+
+        print("\nLoading the pre-trained model (glove-wiki-gigaword-50)...")
+        pretrained = api.load("glove-wiki-gigaword-50")
+    except Exception as exc:  # Network or cache errors should not hide our results.
+        print(f"Skipping pre-trained comparison: {exc}")
+        return
+
+    real_pairs = [
+        ("king", "queen"),
+        ("king", "throne"),
+        ("man", "woman"),
+        ("king", "potato"),
+        ("doctor", "nurse"),
+        ("cat", "dog"),
+    ]
+    for word_a, word_b in real_pairs:
+        try:
+            similarity = pretrained.similarity(word_a, word_b)
+            print(f"{word_a:10s} <---> {word_b:10s} {similarity:+.3f}")
+        except KeyError:
+            print(f"{word_a:10s} <---> {word_b:10s} (Word not in vocabulary)")
+
+
+def main():
+    sentences = [
+        line.lower().split() for line in CORPUS.strip().splitlines() if line.strip()
+    ]
+    words = [word for sentence in sentences for word in sentence]
+
+    vocab = sorted(set(words))
+    vocab_size = len(vocab)
+    print(f"Vocabulary size: {vocab_size}")
+    print()
+
+    word_to_index = {word: index for index, word in enumerate(vocab)}
+    index_to_word = {index: word for index, word in enumerate(vocab)}
+    for index, word in enumerate(vocab):
+        print(f" {index:3d}: {word}")
+    print()
+    print(word_to_index["sat"])
+    print()
+    print(index_to_word[38])
+    print()
+
+    training_pairs = create_training_pairs(sentences, word_to_index, WINDOW_SIZE)
+    print(f"Training pairs (window={WINDOW_SIZE}): {len(training_pairs)}")
+
+    word_counts = np.bincount(
+        [word_to_index[word] for word in words], minlength=vocab_size
+    )
+    print("=" * 60)
+    print("TRAINING STARTED")
+    print("=" * 60)
+    embeddings = train_skipgram(training_pairs, vocab_size, word_counts, SEED)
+    print("\nTRAINING COMPLETED")
+    print("=" * 60)
+    print("Similarity tests After Training")
+    print("=" * 60)
+
+    def word_similarity(word_a, word_b):
+        return cosine_similarity(
+            embeddings[word_to_index[word_a]], embeddings[word_to_index[word_b]]
+        )
+
+    similarity_checks = [
+        ("king", "queen"),
+        ("king", "throne"),
+        ("king", "cricket"),
+        ("garden", "palace"),
+    ]
+    for word_a, word_b in similarity_checks:
+        similarity = word_similarity(word_a, word_b)
+        bar = "#" * int(max(0.0, similarity) * 20)
+        print(f"  {word_a} <-> {word_b}: {similarity:+.3f}  {bar}")
+
+    for target_word in ["king", "queen", "garden", "chess"]:
+        print(f"\nMost Similar word to {target_word}:")
+        for word, similarity in find_most_similar(
+            target_word, embeddings, word_to_index, vocab, top_n=5
+        ):
+            print(f"{word:12s} {similarity:+.3f}")
+
+    # Self-checks for cosine similarity edge cases.
+    assert abs(cosine_similarity(np.array([1.0, 0.0]), np.array([1.0, 0.0])) - 1.0) < 1e-9
+    assert cosine_similarity(np.array([1.0, 0.0]), np.array([0.0, 1.0])) == 0.0
+    assert cosine_similarity(np.array([0.0, 0.0]), np.array([1.0, 2.0])) == 0.0
+
+    compare_with_pretrained()
+
+
+if __name__ == "__main__":
+    main()
