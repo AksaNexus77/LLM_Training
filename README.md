@@ -14,6 +14,7 @@ Each lesson is self-contained and runnable on CPU, moving gradually from statist
 ## Table of Contents
 
 - [Learning Roadmap](#learning-roadmap)
+- [Interactive Tools](#interactive-tools)
 - [Repository Structure](#repository-structure)
 - [Installation and Setup](#installation-and-setup)
 - [RomanPashtoGPT](#romanpashtogpt)
@@ -41,6 +42,27 @@ Every topic listed below is currently **implemented** in this repository. Planne
 
 ---
 
+## Interactive Tools
+
+### N-Gram Language Model Playground
+
+An interactive, browser-based learning lab located in [`playground/`](playground/) built with **HTML5**, **CSS3**, and **Vanilla JavaScript (ES6 modules)**—no frameworks or backend required.
+
+- Train **Bigram (N=2)**, **Trigram (N=3)**, **4-Gram (N=4)**, and **5-Gram (N=5)** models directly in your browser on custom or built-in corpora (including the corpus from [`03_N_Gram.py`](03_N_Gram.py)).
+- Inspect exact next-word probabilities (`Count(context, next) / Count(context)`), visual probability bars, and live `ΣP = 1.0000` checks.
+- Generate text word by word with a step-by-step sampling trace and explicit handling of unseen contexts.
+- Compare all four context sizes side by side and review an embedded conceptual guide with light and dark themes.
+
+Launch locally from the repository root (required so ES modules load over HTTP):
+
+```powershell
+python -m http.server 8000
+```
+
+Then open `http://localhost:8000/playground/`. See [`playground/README.md`](playground/README.md) for usage instructions, test commands, and GitHub Pages deployment steps.
+
+---
+
 ## Repository Structure
 
 ```text
@@ -55,6 +77,20 @@ LLM_Training/
 ├── 07_Encoder_Decoder_Seq2Seq_Practical.ipynb
 ├── requirements.txt
 ├── README.md
+├── playground/                             # Interactive browser-based N-Gram playground
+│   ├── index.html
+│   ├── README.md
+│   ├── css/
+│   │   └── style.css
+│   ├── js/
+│   │   ├── app.js
+│   │   ├── corpora.js
+│   │   ├── generator.js
+│   │   ├── ngram.js
+│   │   ├── probability.js
+│   │   └── tokenizer.js
+│   └── tests/
+│       └── ngram.test.mjs
 └── RomanPashtoGPT/
     ├── .gitignore
     ├── README.md
@@ -259,8 +295,7 @@ The following items are **planned improvements only** and are **not implemented*
 - **Embedding visualizer** — 2D/3D projection plots (PCA / t-SNE / UMAP) for inspecting learned Word2Vec embeddings.
 - **Standalone attention mechanism lesson** — Isolated walkthrough of scaled dot-product and multi-head causal attention with attention-weight plots.
 - **Transformer architecture from scratch** — Minimal annotated script implementing attention, positional encoding, and feed-forward blocks without relying on fused kernels.
-- **Interactive N-gram playground** — Simple CLI or Streamlit explorer for adjusting `n`, custom corpora, and smoothing strategies.
-- **Automated unit tests & documentation improvements** — `pytest` tests for probability sums, similarity edge cases, checkpoint loading, and fixing minor reporting details (such as making the confusion matrix dimension in `evaluate.py`'s Markdown template dynamic rather than hardcoded to `63x63`).
+- **Automated unit tests & documentation improvements** — `pytest` tests for the Python scripts (probability sums, similarity edge cases, checkpoint loading), and fixing minor reporting details (such as making the confusion matrix dimension in `evaluate.py`'s Markdown template dynamic rather than hardcoded to `63x63`).
 
 ---
 
