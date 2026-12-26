@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>N-Gram Language Model Playground — LLM Training</title>
+    <meta
+      name="description"
+      content="An interactive browser-based playground for learning how Bigram, Trigram, 4-Gram, and 5-Gram statistical language models count sequences, calculate next-word probabilities, and generate text."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d4ed8'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-size='13' font-weight='700' fill='%23ffffff'%3EP%3C/text%3E%3C/svg%3E"
+    />
+    <script>
+      // Set theme synchronously before first paint to prevent a light/dark flash.
+      (function () {
+        try {
+          var saved = localStorage.getItem("ngram-playground-theme");
+          var theme =
+            saved === "dark" || saved === "light"
+              ? saved
+              : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="N-Gram Language Model Playground home">
+          <span class="brand-mark" aria-hidden="true">P(w|c)</span>
+          <span class="brand-text">
+            <strong>N-Gram Playground</strong>
+            <span class="brand-sub">LLM Training</span>
+          </span>
+        </a>
+
+        <div class="header-controls">
+          <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
+            <a href="#corpus-section">Corpus</a>
+            <a href="#explorer-section">Probabilities</a>
+            <a href="#generator-section">Generate</a>
+            <a href="#compare-section">Compare</a>
+            <a href="#learn-section">Learn</a>
+          </nav>
+
+          <button
+            type="button"
+            class="icon-button"
+            id="theme-toggle"
+            aria-label="Switch to dark theme"
+            aria-pressed="false"
+            title="Toggle light or dark theme"
+          >
+            <span id="theme-icon" aria-hidden="true">☾</span>
+            <span class="theme-label" id="theme-label">Dark</span>
+          </button>
+
+          <button
+            type="button"
+            class="icon-button menu-toggle"
+            id="menu-toggle"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="site-nav"
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="container">
+      <section class="intro" id="top">
+        <p class="eyebrow">Interactive Statistical NLP Lab</p>
+        <h1>N-Gram Language Model Playground</h1>
+        <p class="intro-lead">
+          Experiment with your own text corpus to see how Bigram, Trigram, 4-Gram, and
+          5-Gram models count token sequences, estimate
+          <code class="inline-math">P(next word | previous N−1 words)</code>, and
+          generate text without leaving your browser.
+        </p>
+      </section>
+
+      <!-- Section 1: Corpus & Train Model -->
+      <section class="section" id="corpus-section" aria-labelledby="corpus-heading">
+        <div class="section-header">
+          <div>
+            <h2 id="corpus-heading">1. Training Corpus &amp; Model Selection</h2>
+            <p class="section-desc">
+              Enter newline- or punctuation-separated sentences. N-grams are always built
+              inside individual sentences and never cross sentence boundaries.
+            </p>
+          </div>
+          <span class="status-badge" id="train-status" aria-live="polite">Ready</span>
+        </div>
+
+        <div class="workspace-grid">
+          <div class="panel">
+            <div class="panel-toolbar">
+              <label for="corpus-preset" class="field-label">Example corpus</label>
+              <div class="preset-row">
+                <select id="corpus-preset" class="select-input"></select>
+                <button type="button" class="btn btn-secondary" id="load-preset-btn">
+                  Load
+                </button>
+                <button type="button" class="btn btn-ghost" id="clear-corpus-btn">
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <p class="helper-text" id="preset-description"></p>
+
+            <label for="corpus-input" class="sr-only">Training corpus text</label>
+            <textarea
+              id="corpus-input"
+              class="corpus-textarea"
+              rows="9"
+              spellcheck="false"
+              placeholder="Enter one sentence per line, or write punctuated sentences..."
+            ></textarea>
+
+            <dl class="live-metrics" aria-label="Corpus summary">
+              <div>
+                <dt>Words</dt>
+                <dd id="metric-words">0</dd>
+              </div>
+              <div>
+                <dt>Sentences</dt>
+                <dd id="metric-sentences">0</dd>
+              </div>
+              <div>
+                <dt>Unique words</dt>
+                <dd id="metric-vocab">0</dd>
+              </div>
+              <div>
+                <dt>Avg length</dt>
+                <dd id="metric-avg-len">0.0</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="panel">
+            <fieldset class="ngram-fieldset">
+              <legend class="field-label">Select N-Gram model</legend>
+              <div class="ngram-options" id="ngram-options">
+                <label class="ngram-option">
+                  <input type="radio" name="ngram-order" value="2" checked />
+                  <span class="ngram-option-body">
+                    <span class="ngram-title">Bigram <span class="mono">(N=2)</span></span>
+                    <span class="ngram-meta">1-word context</span>
+                  </span>
+                </label>
+                <label class="ngram-option">
+                  <input type="radio" name="ngram-order" value="3" />
+                  <span class="ngram-option-body">
+                    <span class="ngram-title">Trigram <span class="mono">(N=3)</span></span>
+                    <span class="ngram-meta">2-word context</span>
+                  </span>
+                </label>
+                <label class="ngram-option">
+                  <input type="radio" name="ngram-order" value="4" />
+                  <span class="ngram-option-body">
+                    <span class="ngram-title">4-Gram <span class="mono">(N=4)</span></span>
+                    <span class="ngram-meta">3-word context</span>
+                  </span>
+                </label>
+                <label class="ngram-option">
+                  <input type="radio" name="ngram-order" value="5" />
+                  <span class="ngram-option-body">
+                    <span class="ngram-title">5-Gram <span class="mono">(N=5)</span></span>
+                    <span class="ngram-meta">4-word context</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="context-diagram" id="context-diagram" aria-live="polite">
+              <span class="diagram-label" id="context-explanation"></span>
+              <div class="token-slots" id="token-slots"></div>
+            </div>
+
+            <div class="action-row">
+              <button type="button" class="btn btn-primary" id="train-btn">
+                Train Model
+              </button>
+              <span class="action-note" id="train-note">
+                Trains Bigram, Trigram, 4-Gram, and 5-Gram tables together for instant comparison.
+              </span>
+            </div>
+
+            <div id="corpus-message" class="callout callout-warning" hidden role="alert"></div>
+
+            <div class="stats-divider"></div>
+
+            <h3 class="panel-subheading">Training Statistics (<span id="stats-model-label">Bigram</span>)</h3>
+            <dl class="stats-grid" aria-live="polite">
+              <div>
+                <dt>Unique N-grams</dt>
+                <dd id="stat-unique-ngrams">—</dd>
+              </div>
+              <div>
+                <dt>Total N-gram events</dt>
+                <dd id="stat-total-ngrams">—</dd>
+              </div>
+              <div>
+                <dt>Observed contexts</dt>
+                <dd id="stat-contexts">—</dd>
+              </div>
+              <div>
+                <dt>Sentences used / skipped</dt>
+                <dd id="stat-sentences-used">—</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Probability Explorer -->
+      <section class="section" id="explorer-section" aria-labelledby="explorer-heading">
+        <div class="section-header">
+          <div>
+            <h2 id="explorer-heading">2. Probability Explorer</h2>
+            <p class="section-desc">
+              Enter a context phrase to inspect every observed next word, its count, and the
+              exact calculation <code class="inline-math">Count(context, next) / Count(context)</code>.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <form id="explorer-form" class="inline-form" novalidate>
+            <div class="form-grow">
+              <label for="context-input" class="field-label">
+                Context words
+                <span class="label-hint" id="context-input-hint">(needs at least 1 word for Bigram)</span>
+              </label>
+              <input
+                type="text"
+                id="context-input"
+                class="text-input mono"
+                placeholder="e.g. loved"
+                autocomplete="off"
+              />
+            </div>
+            <button type="submit" class="btn btn-primary" id="explore-btn">
+              Inspect Probabilities
+            </button>
+          </form>
+
+          <div class="chip-row" aria-label="Sample observed contexts">
+            <span class="chip-label">Observed contexts:</span>
+            <div class="chips" id="explorer-chips"></div>
+          </div>
+
+          <div id="explorer-output" class="result-area" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- Section 3: Text Generation -->
+      <section class="section" id="generator-section" aria-labelledby="generator-heading">
+        <div class="section-header">
+          <div>
+            <h2 id="generator-heading">3. Text Generation</h2>
+            <p class="section-desc">
+              Sample one word at a time using the learned probability distribution. When the
+              active context has never appeared in the training corpus, generation stops
+              explicitly instead of guessing.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <form id="generator-form" class="generator-controls" novalidate>
+            <div class="form-grow">
+              <label for="prompt-input" class="field-label">
+                Starting prompt
+                <span class="label-hint" id="prompt-hint">(minimum 1 word)</span>
+              </label>
+              <input
+                type="text"
+                id="prompt-input"
+                class="text-input mono"
+                placeholder="e.g. the king"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="length-field">
+              <label for="gen-length" class="field-label">Words to generate (1–50)</label>
+              <input
+                type="number"
+                id="gen-length"
+                class="text-input mono"
+                min="1"
+                max="50"
+                step="1"
+                value="10"
+              />
+            </div>
+
+            <div class="button-group">
+              <button type="submit" class="btn btn-primary" id="generate-btn">
+                Generate
+              </button>
+              <button type="button" class="btn btn-secondary" id="regenerate-btn">
+                Another Sample
+              </button>
+              <button type="button" class="btn btn-ghost" id="reset-gen-btn">
+                Reset
+              </button>
+            </div>
+          </form>
+
+          <div id="generator-output" class="result-area" aria-live="polite">
+            <p class="empty-state">
+              Click <strong>Generate</strong> to sample a continuation from the trained model.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 4: Compare N-Gram Models -->
+      <section class="section" id="compare-section" aria-labelledby="compare-heading">
+        <div class="section-header">
+          <div>
+            <h2 id="compare-heading">4. Compare N-Gram Models</h2>
+            <p class="section-desc">
+              See how increasing context length from N=2 to N=5 changes vocabulary coverage,
+              number of observed contexts, candidate counts, and prediction confidence on the
+              same phrase.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <form id="compare-form" class="inline-form" novalidate>
+            <div class="form-grow">
+              <label for="compare-input" class="field-label">
+                Probe phrase
+                <span class="label-hint">(each model automatically uses the last N−1 words)</span>
+              </label>
+              <input
+                type="text"
+                id="compare-input"
+                class="text-input mono"
+                placeholder="e.g. in the royal garden"
+                autocomplete="off"
+              />
+            </div>
+            <button type="submit" class="btn btn-primary" id="compare-btn">
+              Compare
+            </button>
+          </form>
+
+          <p class="insight-box" id="compare-insight" aria-live="polite"></p>
+
+          <div class="table-scroll">
+            <table class="data-table compare-table">
+              <thead>
+                <tr>
+                  <th scope="col">Model</th>
+                  <th scope="col">Context size</th>
+                  <th scope="col" class="num">Unique N-grams</th>
+                  <th scope="col" class="num">Observed contexts</th>
+                  <th scope="col">Context used</th>
+                  <th scope="col">Top prediction</th>
+                  <th scope="col" class="prob-col">Top probability</th>
+                  <th scope="col" class="num">Options</th>
+                </tr>
+              </thead>
+              <tbody id="compare-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Educational Guide -->
+      <section class="section" id="learn-section" aria-labelledby="learn-heading">
+        <div class="section-header">
+          <div>
+            <h2 id="learn-heading">5. How N-Gram Language Models Work</h2>
+            <p class="section-desc">
+              Core concepts behind statistical next-word prediction, with simple examples and
+              live figures from your current corpus.
+            </p>
+          </div>
+        </div>
+
+        <div class="guide-layout">
+          <article class="guide-article">
+            <h3>What is an N-Gram?</h3>
+            <p>
+              An <strong>N-Gram</strong> is a contiguous sequence of <em>N</em> tokens taken
+              from a sentence. In the sentence <code>the king loved the queen</code>, the
+              3-grams (trigrams) are <code>(the, king, loved)</code>,
+              <code>(king, loved, the)</code>, and <code>(loved, the, queen)</code>.
+              By counting how often each sequence appears, a statistical model estimates which
+              word is most likely to come next.
+            </p>
+
+            <h3>What is a Bigram?</h3>
+            <p>
+              A <strong>Bigram</strong> sets <code>N = 2</code>, so it looks at only
+              <strong>1 previous word</strong> to predict the next word. It is fast and rarely
+              hits unknown contexts on small text, but it forgets everything earlier in the
+              sentence. For example, seeing only <code>"the"</code> does not tell the model
+              whether the topic is a king, a queen, or a garden.
+            </p>
+
+            <h3>What is a Trigram?</h3>
+            <p>
+              A <strong>Trigram</strong> sets <code>N = 3</code>, conditioning on the
+              <strong>2 previous words</strong>. Knowing <code>("the", "king")</code> instead
+              of just <code>("the",)</code> narrows the candidate list to words that actually
+              follow that specific phrase—producing more coherent local grammar.
+            </p>
+
+            <h3>What is a context window?</h3>
+            <p>
+              The <strong>context window</strong> is the fixed slice of <code>N − 1</code>
+              immediately preceding words used as the lookup key. Even if you type a ten-word
+              prompt, a Trigram model ignores the first eight words and only reads the last two.
+              Because N-grams in this playground never cross sentence boundaries, any sentence
+              shorter than <code>N</code> words contributes zero N-grams to that model.
+            </p>
+
+            <h3>How are probabilities calculated?</h3>
+            <p>
+              Each conditional probability uses the maximum-likelihood count ratio:
+            </p>
+            <div class="math-block" role="math" aria-label="P of next word given context equals count of context and next word divided by count of context">
+              P(next word | context) = Count(context, next word) / Count(context)
+            </div>
+            <p>
+              Here, <code>Count(context)</code> is the number of times that context appeared
+              <em>before another word</em> within a sentence. Suppose <code>("the", "king")</code>
+              is followed by <code>loved</code> 3 times and <code>and</code> 1 time
+              (total = 4). Then <code>P(loved | the, king) = 3 / 4 = 0.75 (75.00%)</code> and
+              <code>P(and | the, king) = 1 / 4 = 0.25 (25.00%)</code>. For every observed
+              context, the probabilities always sum to <strong>1.0</strong>.
+            </p>
+
+            <h3>Why do larger N-Grams need more training data?</h3>
+            <p>
+              The number of theoretically possible word sequences grows exponentially as
+              <code>V<sup>N</sup></code> (where <em>V</em> is vocabulary size). On a small
+              corpus, most longer phrases occur only once—giving brittle 100% probabilities
+              that memorize training lines instead of generalizing. That effect is called
+              <strong>data sparsity</strong>.
+            </p>
+            <div class="live-sparsity" id="live-sparsity" aria-live="polite"></div>
+
+            <h3>What is the unseen-context problem?</h3>
+            <p>
+              If a user asks for a sequence of <code>N − 1</code> words that never appeared
+              together in the training corpus, <code>Count(context) = 0</code> and the ratio
+              <code>0 / 0</code> is undefined. This playground deliberately stops and reports
+              the unseen context rather than inventing random words. In production NLP,
+              engineers address this using <strong>smoothing</strong> (Laplace / Kneser-Ney),
+              <strong>backoff</strong> to smaller N-grams, or neural representations like
+              Word2Vec (<code>06_Words2Vec.py</code>) and Transformers
+              (<code>RomanPashtoGPT/</code>).
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>
+          Part of the
+          <a href="https://github.com/AksaNexus77/LLM_Training" target="_blank" rel="noopener noreferrer">LLM_Training</a>
+          learning repository. Runs entirely client-side with zero backend or external dependencies.
+        </p>
+        <p class="footer-links">
+          <a href="../01_bigram.py">01_bigram.py</a>
+          <span aria-hidden="true">·</span>
+          <a href="../02_trigram.py">02_trigram.py</a>
+          <span aria-hidden="true">·</span>
+          <a href="../03_N_Gram.py">03_N_Gram.py</a>
+          <span aria-hidden="true">·</span>
+          <a href="README.md">Playground Docs</a>
+        </p>
+      </div>
+    </footer>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
