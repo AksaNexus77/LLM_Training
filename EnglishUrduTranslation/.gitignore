@@ -1,0 +1,20 @@
+# Credentials
+kaggle.json
+access_token
+.env
+.streamlit/secrets.toml
+# Environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# Data and model files
+data/
+*.zip
+english-corpus.txt
+urdu-corpus.txt
+checkpoints/*
+!checkpoints/.gitkeep
+outputs/*
+!outputs/.gitkeep
